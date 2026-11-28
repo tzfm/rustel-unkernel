@@ -143,7 +143,7 @@ let timer;
 let result;
 
 try {
-  const url = `${running.origin}/`;
+  const url = `${running.origin}/?net=0`;
   const bin = resolveBrowserBin(browser);
   if (browser === "chrome") {
     const flags = [

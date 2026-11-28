@@ -55,6 +55,23 @@ body {
   border-color: #58a6ff;
 }
 
+.tab-group {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.tab-btn {
+  color: #e6edf3;
+  cursor: pointer;
+  font: inherit;
+}
+
+.tab-btn.active {
+  border-color: #388bfd;
+  background: #1f6feb;
+  color: #ffffff;
+}
+
 .btn {
   padding: 4px 10px;
   border-radius: 4px;
@@ -87,7 +104,7 @@ body {
   padding: 4px;
 }
 
-#term {
+.term-pane {
   width: 100%;
   height: 100%;
   --term-font-size: 14px;
@@ -95,6 +112,10 @@ body {
   --term-font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --term-bg: #0d1017;
   --term-fg: #e6edf3;
+}
+
+.term-pane.hidden {
+  display: none;
 }
 
 #drop-overlay {

@@ -5,7 +5,7 @@
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { createKernel, MemoryFs } from "unkernel/node";
+import { createKernel, directBackend, MemoryFs } from "unkernel/node";
 
 const ROOT = join(import.meta.dirname, "..");
 const ROOTFS = join(ROOT, "dist/distros/micro-rustel.erofs");
@@ -58,6 +58,7 @@ const vm = await createKernel({
   distro: ROOTFS,
   cpus: 2,
   memoryMiB: 192,
+  net: directBackend(),
   sound: {
     rate: 48000,
     onChunk: (chunk) => {
@@ -90,6 +91,31 @@ try {
   checks.push([
     "/etc/asound.conf routes default PCM to plug:hw:0,0",
     asound.exitCode === 0 && asound.stdout.includes('slave.pcm "hw:0,0"'),
+  ]);
+
+  const netCheck = await vm.exec("sh", [
+    "-c",
+    "test -s /etc/ssl/certs/ca-certificates.crt && grep -q 10.0.2.3 /etc/resolv.conf && ip addr show eth0 | grep -q 10.0.2.15",
+  ]);
+  checks.push(["guest eth0, DNS, and CA certificates configured", netCheck.exitCode === 0]);
+
+  // Verify live HTTPS sample bank fetching (rolandtr909 via rustls + CA certs).
+  await vm.exec("sh", ["-c", `printf 's("bd*4").bank("rolandtr909")\\n' > /tmp/tr909.js`]);
+  const onlinePlay = await vm.exec(
+    "/usr/bin/rustel",
+    ["play", "/tmp/tr909.js", "--buffer-frames", "1024", "--duration", "2", "--no-update-check"],
+    {
+      user: "user",
+      timeout: 45_000,
+      env: {
+        HOME: "/home/user",
+        SSL_CERT_FILE: "/etc/ssl/certs/ca-certificates.crt",
+      },
+    },
+  );
+  checks.push([
+    "online bank rolandtr909 fetches over HTTPS and plays",
+    onlinePlay.exitCode === 0 && !onlinePlay.stderr.includes("unknown bank"),
   ]);
 
   // Write a sample after boot to mirror drag-and-drop into /samples over 9p.

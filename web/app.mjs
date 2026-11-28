@@ -1,5 +1,14 @@
 import { WTerm } from "@wterm/dom";
-import { checkSupport, createAudioOut, createKernel, MemoryFs } from "unkernel/web";
+import {
+  checkSupport,
+  createAudioOut,
+  createKernel,
+  DEFAULT_WISP_SERVERS,
+  MemoryFs,
+  wispBackend,
+} from "unkernel/web";
+
+const PUBLIC_WISP_RELAYS = ["wss://wisp.mercurywork.shop/", "wss://anura.pro/"];
 
 const params = new URLSearchParams(location.search);
 const requestedCpus = Number(params.get("cpus") || (crossOriginIsolated ? 2 : 1));
@@ -7,14 +16,20 @@ const requestedWorker = params.has("worker") ? params.get("worker") !== "0" : cr
 const memMiB = Number(params.get("mem") || 192);
 const bufferFrames = params.get("buf") || "1024";
 const mode = params.get("mode") || "studio";
+const enableNet = params.get("net") !== "0";
+const customWisp = params.get("wisp");
 
 const statusEl = document.getElementById("status");
 const audioBtn = document.getElementById("audio-btn");
+const tabStudioBtn = document.getElementById("tab-studio");
+const tabShellBtn = document.getElementById("tab-shell");
 const samplesPill = document.getElementById("samples-pill");
+const netPill = document.getElementById("net-pill");
 const metricsEl = document.getElementById("metrics");
 const dropOverlay = document.getElementById("drop-overlay");
 const fileInput = document.getElementById("file-input");
 const termEl = document.getElementById("term");
+const shellEl = document.getElementById("term-shell");
 
 /** Synthesizes a short 48 kHz mono PCM16 kick drum WAV for the starter /samples bank. */
 export function makeKickWav(freqStart = 180, freqEnd = 48) {
@@ -203,6 +218,22 @@ if (!support.ok) {
   state.phase = "booting";
   statusEl.textContent = `booting micro-Linux (${requestedCpus} CPU, ${memMiB} MiB)...`;
 
+  const isLocalHost = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+  const wispUrls = customWisp
+    ? [customWisp]
+    : isLocalHost
+      ? [...DEFAULT_WISP_SERVERS, ...PUBLIC_WISP_RELAYS]
+      : PUBLIC_WISP_RELAYS;
+  const net = enableNet ? wispBackend(wispUrls) : undefined;
+  netPill.textContent = enableNet ? "net: wisp" : "net: off";
+
+  const guestEnv = {
+    TERM: "xterm-256color",
+    COLORTERM: "truecolor",
+    HOME: "/home/user",
+    SSL_CERT_FILE: "/etc/ssl/certs/ca-certificates.crt",
+  };
+
   try {
     const vm = await createKernel({
       kernel: "/vendor/unkernel/unkernel.wasm",
@@ -211,6 +242,7 @@ if (!support.ok) {
       cpus: requestedCpus,
       memoryMiB: memMiB,
       sound: audio,
+      net,
       mounts: {
         "/samples": { fs: sampleFs, readOnly: true },
       },
@@ -252,15 +284,64 @@ if (!support.ok) {
       cols: term.cols,
       rows: term.rows,
       user: "user",
-      env: {
-        TERM: "xterm-256color",
-        COLORTERM: "truecolor",
-        HOME: "/home/user",
-      },
+      env: guestEnv,
     });
     state.pty = pty;
     state.phase = "running";
     term.focus();
+
+    let shellTerm = null;
+    let shellPty = null;
+    async function openShell() {
+      termEl.classList.add("hidden");
+      shellEl.classList.remove("hidden");
+      tabStudioBtn.classList.remove("active");
+      tabShellBtn.classList.add("active");
+      if (shellTerm === null) {
+        shellTerm = new WTerm(shellEl, {
+          scrollbackLines: 2000,
+          cursorBlink: true,
+          onData: (data) => {
+            shellPty?.write(data).catch(() => {});
+          },
+          onBinary: (data) => {
+            shellPty?.write(data).catch(() => {});
+          },
+          onResize: (cols, rows) => {
+            shellPty?.resize(cols, rows);
+          },
+        });
+        await shellTerm.init();
+        shellTerm.fit();
+        shellPty = await vm.spawn("/bin/sh", ["-l"], {
+          cols: shellTerm.cols,
+          rows: shellTerm.rows,
+          user: "user",
+          env: guestEnv,
+        });
+        const sReader = shellPty.output.getReader();
+        (async () => {
+          for (;;) {
+            const { done, value } = await sReader.read();
+            if (done) break;
+            shellTerm.write(value);
+          }
+        })().catch(() => {});
+      } else {
+        shellTerm.fit();
+      }
+      shellTerm.focus();
+    }
+
+    tabStudioBtn.addEventListener("click", () => {
+      shellEl.classList.add("hidden");
+      termEl.classList.remove("hidden");
+      tabShellBtn.classList.remove("active");
+      tabStudioBtn.classList.add("active");
+      term.fit();
+      term.focus();
+    });
+    tabShellBtn.addEventListener("click", () => void openShell());
 
     const reader = pty.output.getReader();
     const decoder = new TextDecoder();

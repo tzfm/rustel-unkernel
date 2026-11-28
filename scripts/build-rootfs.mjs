@@ -106,7 +106,7 @@ export DEBIAN_FRONTEND=noninteractive
 
 sudo apt-get update -qq
 sudo apt-get install -y -qq --no-install-recommends \\
-  erofs-utils libasound2t64 libudev1 libdbus-1-3 libsystemd0 libcap2
+  ca-certificates erofs-utils libasound2t64 libudev1 libdbus-1-3 libsystemd0 libcap2
 
 rm -rf /tmp/rustel-extract /tmp/micro-root /tmp/micro-rustel.erofs
 mkdir -p /tmp/rustel-extract
@@ -120,14 +120,14 @@ fi
 ROOT=/tmp/micro-root
 mkdir -p \\
   "$ROOT/bin" "$ROOT/sbin" "$ROOT/dev" "$ROOT/proc" "$ROOT/sys" "$ROOT/run" \\
-  "$ROOT/tmp" "$ROOT/etc" "$ROOT/home/user" "$ROOT/root" "$ROOT/samples" \\
+  "$ROOT/tmp" "$ROOT/etc/ssl/certs" "$ROOT/home/user" "$ROOT/root" "$ROOT/samples" \\
   "$ROOT/usr/bin" "$ROOT/usr/sbin" "$ROOT/usr/lib" "$ROOT/usr/local/sbin" \\
   "$ROOT/usr/share/alsa" "$ROOT/lib/aarch64-linux-gnu"
 chmod 1777 "$ROOT/tmp"
 
 cp -L /run/kw-lower/bin/busybox "$ROOT/bin/busybox"
 chmod 755 "$ROOT/bin/busybox"
-for a in sh ash ls cat echo mkdir mount umount chmod chown sysctl sleep ps pidof grep head tail free env stty true false test rm cp mv ln hostname; do
+for a in sh ash ls cat echo mkdir rmdir mount umount chmod chown sysctl sleep ps pidof grep head tail free env stty true false test rm cp mv ln hostname ip ifconfig route nslookup ping wget vi less find xargs wc sort uniq tr sed awk cut df du top clear id uname date touch tar gzip gunzip which basename dirname readlink nproc; do
   ln -s busybox "$ROOT/bin/$a"
 done
 for a in init poweroff reboot halt; do
@@ -138,9 +138,11 @@ cp "$RUSTEL_BIN" "$ROOT/usr/bin/rustel"
 chmod 755 "$ROOT/usr/bin/rustel"
 
 cp -L /lib/ld-linux-aarch64.so.1 "$ROOT/lib/ld-linux-aarch64.so.1"
-for lib in libc.so.6 libm.so.6 libgcc_s.so.1 libasound.so.2 libudev.so.1 libdbus-1.so.3 libsystemd.so.0 libcap.so.2; do
+for lib in libc.so.6 libm.so.6 libgcc_s.so.1 libasound.so.2 libudev.so.1 libdbus-1.so.3 libsystemd.so.0 libcap.so.2 libresolv.so.2 libnss_dns.so.2 libnss_files.so.2; do
   cp -L "/lib/aarch64-linux-gnu/$lib" "$ROOT/lib/aarch64-linux-gnu/$lib"
 done
+
+cp -L /etc/ssl/certs/ca-certificates.crt "$ROOT/etc/ssl/certs/ca-certificates.crt"
 
 cp -rL /usr/share/alsa/alsa.conf /usr/share/alsa/cards /usr/share/alsa/pcm "$ROOT/usr/share/alsa/"
 cat > "$ROOT/etc/asound.conf" << 'ALSAEOF'
@@ -158,12 +160,13 @@ printf 'root:x:0:0:root:/root:/bin/sh\\nuser:x:1000:1000:user:/home/user:/bin/sh
 printf 'root:x:0:\\ntty:x:5:\\naudio:x:29:root,user\\nuser:x:1000:\\n' > "$ROOT/etc/group"
 printf '127.0.0.1 localhost\\n' > "$ROOT/etc/hosts"
 printf 'rustel-micro\\n' > "$ROOT/etc/hostname"
-printf 'passwd: files\\ngroup: files\\n' > "$ROOT/etc/nsswitch.conf"
+printf 'passwd: files\\ngroup: files\\nhosts: files dns\\n' > "$ROOT/etc/nsswitch.conf"
+printf 'nameserver 10.0.2.3\\n' > "$ROOT/etc/resolv.conf"
 
 cat > "$ROOT/home/user/demo.js" << 'SCOREEOF'
 // rustel studio inside unkernel (Linux 7.3 Wasm + aarch64 kwemu)
-// Press Ctrl+Enter to play. Drop .wav/.mp3/.ogg files onto the page
-// and play them with: samples("local:"); s("bankname")
+// Press Ctrl+Enter to play. Online banks (rolandtr909, hh, oh, gm_piano) load
+// over HTTPS via Wisp. Drop .wav/.mp3/.ogg files onto the page for /samples.
 setcps(0.55)
 stack(
   note("c3 e3 g3 b3 a3 g3 e3 d3").s("sawtooth").lpf(1400).gain(0.35),
@@ -185,6 +188,12 @@ INITTABEOF
 cat > "$ROOT/etc/micro-sysinit" << 'SYSEOF'
 #!/bin/sh
 echo 1 > /proc/sys/vm/overcommit_memory
+ip link set lo up 2>/dev/null || true
+if [ -d /sys/class/net/eth0 ]; then
+  ip link set eth0 up 2>/dev/null || true
+  ip addr add 10.0.2.15/24 dev eth0 2>/dev/null || true
+  ip route add default via 10.0.2.2 dev eth0 2>/dev/null || true
+fi
 chmod 0666 /dev/snd/* /dev/dsp 2>/dev/null || true
 mkdir -p /samples /home/user/.rustel /home/user/.config
 chown -R 1000:1000 /home/user 2>/dev/null || true

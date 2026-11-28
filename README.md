@@ -60,6 +60,8 @@ Two guest settings make `rustel` run cleanly inside `unkernel`:
 | `mem` | `192` | Guest RAM in MiB |
 | `buf` | `1024` | ALSA buffer size in frames |
 | `worker` | `1` when cross-origin isolated | Run VM in a Worker (`0` forces inline UP) |
+| `net` | `1` | Enable Wisp networking for online banks (`0` runs offline) |
+| `wisp` | public Wisp relays | Custom `wss://` Wisp relay endpoint |
 | `no-coi` | `0` | Omit COOP/COEP headers on the dev server (`1` tests 1-CPU UP mode) |
 
 ## Trade-offs against rustel-webapp
