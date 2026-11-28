@@ -1,0 +1,49 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            .cache
+            ~/.cache/unkernel
+          key: rootfs-cache-${{ hashFiles('scripts/build-rootfs.mjs', 'package-lock.json') }}
+
+      - run: npm ci --ignore-scripts
+
+      - name: Build rootfs and stage Vercel output
+        run: |
+          node scripts/build-rootfs.mjs
+          node scripts/vercel-output.mjs
+
+      - name: Deploy vm.rustel.cc
+        working-directory: dist/vercel
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: npx --yes vercel@68.0.0 deploy --prebuilt --prod --yes --token="$VERCEL_TOKEN"

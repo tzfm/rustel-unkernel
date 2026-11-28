@@ -46,6 +46,15 @@ body {
   cursor: pointer;
 }
 
+.link-pill {
+  color: #58a6ff;
+  text-decoration: none;
+}
+
+.link-pill:hover {
+  border-color: #58a6ff;
+}
+
 .btn {
   padding: 4px 10px;
   border-radius: 4px;
