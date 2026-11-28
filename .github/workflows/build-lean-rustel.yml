@@ -1,0 +1,97 @@
+name: Build Lean Rustel ARM64
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-lean-rustel.yml"
+  workflow_dispatch:
+    inputs:
+      rustel_version:
+        description: Upstream tzfm/rustel tag version without leading v (e.g. 0.1.10)
+        type: string
+        default: "0.1.10"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-lean-rustel-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build lean rustel linux/arm64
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      RUSTEL_VERSION: ${{ inputs.rustel_version || '0.1.10' }}
+    steps:
+      - name: Checkout tzfm/rustel tag
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: tzfm/rustel
+          ref: v${{ env.RUSTEL_VERSION }}
+          persist-credentials: false
+
+      - name: Install minimal Linux audio headers
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends pkg-config libasound2-dev libdbus-1-dev
+
+      - name: Cache Cargo registry and target
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: lean-rustel-arm64-v${{ env.RUSTEL_VERSION }}-${{ hashFiles('Cargo.lock') }}
+
+      - name: Build lean rustel binary (studio + extensions + themes + opus, no video/hydra/vst/gamepad/serial)
+        run: |
+          cargo build --locked --release -p rustel \
+            --no-default-features \
+            --features studio,extensions,themes,opus
+
+      - name: Inspect and verify binary
+        run: |
+          BIN=target/release/rustel
+          ls -lh "$BIN"
+          file "$BIN"
+          ldd "$BIN"
+          "$BIN" --version
+          "$BIN" query -e 's("bd*4")' --no-update-check
+
+      - name: Package lean tarball
+        run: |
+          ARCHIVE="rustel_lean_v${RUSTEL_VERSION}_linux_arm64.tar.gz"
+          tar czf "$ARCHIVE" \
+            -C target/release rustel \
+            -C "$GITHUB_WORKSPACE" LICENSE NOTICE.md crates/*/LICENSE-*
+          sha256sum "$ARCHIVE" > SHA256SUMS
+          ls -lh "$ARCHIVE"
+          cat SHA256SUMS
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: rustel-lean-arm64
+          path: |
+            rustel_lean_v*.tar.gz
+            SHA256SUMS
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="lean-rustel-v${RUSTEL_VERSION}"
+          ARCHIVE="rustel_lean_v${RUSTEL_VERSION}_linux_arm64.tar.gz"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" --clobber --repo "$GITHUB_REPOSITORY" "$ARCHIVE" SHA256SUMS
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "Lean Rustel ARM64 v${RUSTEL_VERSION}" \
+              --notes "Lean aarch64 Linux build of tzfm/rustel v${RUSTEL_VERSION} (--no-default-features --features studio,extensions,themes,opus) tailored for browser micro-Linux." \
+              "$ARCHIVE" SHA256SUMS
+          fi

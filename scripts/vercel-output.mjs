@@ -41,18 +41,17 @@ copyFiltered(join(ROOT, "web"), STATIC, () => true);
 mkdirSync(join(STATIC, "distros"), { recursive: true });
 copyFileSync(ROOTFS, join(STATIC, "distros/micro-rustel.erofs"));
 
-// Minimal unkernel browser runtime
+// Minimal unkernel browser runtime (minified DoH-enabled SDK from tzfm/unkernel)
+const VENDOR_UNKERNEL = join(ROOT, "dist/vendor/unkernel");
+if (!existsSync(join(VENDOR_UNKERNEL, "web.mjs"))) {
+  console.error("Missing dist/vendor/unkernel/web.mjs. Run: node scripts/fetch-sdk.mjs");
+  process.exit(1);
+}
 mkdirSync(join(STATIC, "vendor/unkernel/_chunks"), { recursive: true });
+copyFileSync(join(VENDOR_UNKERNEL, "unkernel.wasm"), join(STATIC, "vendor/unkernel/unkernel.wasm"));
+copyFileSync(join(VENDOR_UNKERNEL, "web.mjs"), join(STATIC, "vendor/unkernel/web.mjs"));
 copyFileSync(
-  join(ROOT, "node_modules/unkernel/dist/unkernel.wasm"),
-  join(STATIC, "vendor/unkernel/unkernel.wasm"),
-);
-copyFileSync(
-  join(ROOT, "node_modules/unkernel/dist/web.mjs"),
-  join(STATIC, "vendor/unkernel/web.mjs"),
-);
-copyFileSync(
-  join(ROOT, "node_modules/unkernel/dist/_chunks/core.mjs"),
+  join(VENDOR_UNKERNEL, "_chunks/core.mjs"),
   join(STATIC, "vendor/unkernel/_chunks/core.mjs"),
 );
 

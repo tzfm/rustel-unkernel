@@ -7,8 +7,9 @@
     "node": ">=24"
   },
   "scripts": {
+    "fetch:sdk": "node scripts/fetch-sdk.mjs",
     "build:rootfs": "node scripts/build-rootfs.mjs",
-    "dev": "node scripts/serve.mjs",
+    "dev": "node scripts/fetch-sdk.mjs && node scripts/serve.mjs",
     "test:node": "node scripts/test-node.mjs",
     "test:browser": "node scripts/test-browser.mjs",
     "gate": "sh scripts/gate"
@@ -16,7 +17,7 @@
   "dependencies": {
     "@wterm/core": "0.5.10",
     "@wterm/dom": "0.5.10",
-    "unkernel": "0.2.0-261127-3b71fa5"
+    "unkernel": "0.2.0-261128-df6d726"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",

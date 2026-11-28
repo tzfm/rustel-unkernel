@@ -24,7 +24,7 @@ const MIME = {
 
 const MOUNTS = [
   ["/distros/", join(ROOT, "dist/distros")],
-  ["/vendor/unkernel/", join(ROOT, "node_modules/unkernel/dist")],
+  ["/vendor/unkernel/", join(ROOT, "dist/vendor/unkernel")],
   ["/vendor/wterm-dom/", join(ROOT, "node_modules/@wterm/dom")],
   ["/vendor/wterm-core/", join(ROOT, "node_modules/@wterm/core")],
 ];

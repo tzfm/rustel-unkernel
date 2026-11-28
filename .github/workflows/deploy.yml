@@ -37,6 +37,7 @@ jobs:
 
       - name: Build rootfs and stage Vercel output
         run: |
+          node scripts/fetch-sdk.mjs
           node scripts/build-rootfs.mjs
           node scripts/vercel-output.mjs
 

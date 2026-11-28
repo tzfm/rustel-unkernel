@@ -1,14 +1,8 @@
 import { WTerm } from "@wterm/dom";
-import {
-  checkSupport,
-  createAudioOut,
-  createKernel,
-  DEFAULT_WISP_SERVERS,
-  MemoryFs,
-  wispBackend,
-} from "unkernel/web";
+import { checkSupport, createAudioOut, createKernel, MemoryFs } from "unkernel/web";
 
 const PUBLIC_WISP_RELAYS = ["wss://wisp.mercurywork.shop/", "wss://anura.pro/"];
+const DOH_ENDPOINTS = ["https://cloudflare-dns.com/dns-query", "https://dns.google/resolve"];
 
 const params = new URLSearchParams(location.search);
 const requestedCpus = Number(params.get("cpus") || (crossOriginIsolated ? 2 : 1));
@@ -139,12 +133,20 @@ const state = {
   bootMs: null,
   altScreenMs: null,
   audioState: "idle",
+  netEnabled: enableNet,
   errors: [],
   vm: null,
   pty: null,
   term: null,
+  shellTerm: null,
+  shellPty: null,
+  shellOutput: "",
+  openShell: null,
   audio: null,
   termEl,
+  shellEl,
+  tabStudioBtn,
+  tabShellBtn,
   sampleFs,
   makeKickWav,
   addDroppedFiles,
@@ -155,6 +157,7 @@ const state = {
       phase: state.phase,
       isolated: crossOriginIsolated,
       worker: requestedWorker,
+      netEnabled: state.netEnabled,
       requestedCpus,
       actualCpus: st?.cpus ?? null,
       memMiB,
@@ -163,11 +166,21 @@ const state = {
       audioState: state.audioState,
       audioStats: ast,
       soundStats: st?.sound ?? null,
+      netStats: st?.net ?? null,
       errors: state.errors,
     };
   },
 };
 window.__rustelUnkernel = state;
+
+addEventListener("error", (event) => {
+  if (event.filename && !event.filename.startsWith(location.origin)) return;
+  state.errors.push(event.message || String(event.error || "window error"));
+});
+addEventListener("unhandledrejection", (event) => {
+  const reason = event.reason;
+  state.errors.push(reason instanceof Error ? reason.message : String(reason));
+});
 
 const term = new WTerm(termEl, {
   scrollbackLines: 2000,
@@ -185,6 +198,21 @@ const term = new WTerm(termEl, {
   },
 });
 state.term = term;
+
+let resizeScheduled = false;
+addEventListener("resize", () => {
+  if (resizeScheduled) return;
+  resizeScheduled = true;
+  requestAnimationFrame(() => {
+    resizeScheduled = false;
+    if (!termEl.classList.contains("hidden")) {
+      term.fit();
+    } else if (state.shellTerm) {
+      state.shellTerm.fit();
+    }
+  });
+});
+
 await term.init();
 term.fit();
 
@@ -210,6 +238,18 @@ if (!support.ok) {
     },
   });
   state.audio = audio;
+
+  // Prime Web Audio on the first user gesture so pressing Ctrl+Enter starts audio immediately.
+  const primeAudio = () => {
+    audio.resume();
+    if (audio.stats().state === "running") {
+      removeEventListener("pointerdown", primeAudio, true);
+      removeEventListener("keydown", primeAudio, true);
+    }
+  };
+  addEventListener("pointerdown", primeAudio, true);
+  addEventListener("keydown", primeAudio, true);
+
   audioBtn.addEventListener("click", () => {
     audio.resume();
     term.focus();
@@ -218,13 +258,11 @@ if (!support.ok) {
   state.phase = "booting";
   statusEl.textContent = `booting micro-Linux (${requestedCpus} CPU, ${memMiB} MiB)...`;
 
-  const isLocalHost = location.hostname === "localhost" || location.hostname === "127.0.0.1";
-  const wispUrls = customWisp
-    ? [customWisp]
-    : isLocalHost
-      ? [...DEFAULT_WISP_SERVERS, ...PUBLIC_WISP_RELAYS]
-      : PUBLIC_WISP_RELAYS;
-  const net = enableNet ? wispBackend(wispUrls) : undefined;
+  const wispUrls = customWisp ? [customWisp] : PUBLIC_WISP_RELAYS;
+  // Pass a serializable NetSpec with DoH so worker mode resolves real public IPv4 addresses.
+  const net = enableNet
+    ? { kind: "net", backend: { kind: "wisp", servers: wispUrls, doh: DOH_ENDPOINTS } }
+    : undefined;
   netPill.textContent = enableNet ? "net: wisp" : "net: off";
 
   const guestEnv = {
@@ -290,48 +328,54 @@ if (!support.ok) {
     state.phase = "running";
     term.focus();
 
-    let shellTerm = null;
-    let shellPty = null;
+    const shellDecoder = new TextDecoder();
     async function openShell() {
       termEl.classList.add("hidden");
       shellEl.classList.remove("hidden");
       tabStudioBtn.classList.remove("active");
       tabShellBtn.classList.add("active");
-      if (shellTerm === null) {
-        shellTerm = new WTerm(shellEl, {
+      if (state.shellTerm === null) {
+        const shellTerm = new WTerm(shellEl, {
           scrollbackLines: 2000,
           cursorBlink: true,
           onData: (data) => {
-            shellPty?.write(data).catch(() => {});
+            state.shellPty?.write(data).catch(() => {});
           },
           onBinary: (data) => {
-            shellPty?.write(data).catch(() => {});
+            state.shellPty?.write(data).catch(() => {});
           },
           onResize: (cols, rows) => {
-            shellPty?.resize(cols, rows);
+            state.shellPty?.resize(cols, rows);
           },
         });
+        state.shellTerm = shellTerm;
         await shellTerm.init();
         shellTerm.fit();
-        shellPty = await vm.spawn("/bin/sh", ["-l"], {
+        const shellPty = await vm.spawn("/bin/sh", ["-l"], {
           cols: shellTerm.cols,
           rows: shellTerm.rows,
           user: "user",
           env: guestEnv,
         });
+        state.shellPty = shellPty;
         const sReader = shellPty.output.getReader();
         (async () => {
           for (;;) {
             const { done, value } = await sReader.read();
             if (done) break;
+            state.shellOutput += shellDecoder.decode(value, { stream: true });
+            if (state.shellOutput.length > 8192) {
+              state.shellOutput = state.shellOutput.slice(-8192);
+            }
             shellTerm.write(value);
           }
         })().catch(() => {});
       } else {
-        shellTerm.fit();
+        state.shellTerm.fit();
       }
-      shellTerm.focus();
+      state.shellTerm.focus();
     }
+    state.openShell = openShell;
 
     tabStudioBtn.addEventListener("click", () => {
       shellEl.classList.add("hidden");

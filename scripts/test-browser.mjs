@@ -1,6 +1,6 @@
 // Runs the micro-Linux studio page in silent headless Firefox or Chrome.
 //
-//     node scripts/test-browser.mjs [--browser firefox|chrome]
+//     node scripts/test-browser.mjs [--browser firefox|chrome] [--net 1|0]
 //
 // Audio output is strictly muted (media.volume_scale=0.0 in Firefox,
 // --mute-audio in Chrome). The browser runs in its own process group and the
@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { ROOT, startServer } from "./serve.mjs";
 
-const TIMEOUT_MS = 90_000;
+const TIMEOUT_MS = 120_000;
 const EXIT_MS = 1500;
 const ROOTFS = join(ROOT, "dist/distros/micro-rustel.erofs");
 const CHECK_SCRIPT = join(ROOT, "tests/browser-check.mjs");
@@ -85,14 +85,16 @@ async function endGroup(child, pid) {
 const { values: options } = parseArgs({
   options: {
     browser: { type: "string", default: "firefox" },
+    net: { type: "string", default: "1" },
   },
 });
 
 const browser = options.browser;
 if (browser !== "firefox" && browser !== "chrome") {
-  console.error("usage: node scripts/test-browser.mjs [--browser firefox|chrome]");
+  console.error("usage: node scripts/test-browser.mjs [--browser firefox|chrome] [--net 1|0]");
   process.exit(2);
 }
+const checkNet = options.net !== "0";
 
 if (!existsSync(ROOTFS)) {
   console.error("Missing dist/distros/micro-rustel.erofs. Run: node scripts/build-rootfs.mjs");
@@ -143,7 +145,7 @@ let timer;
 let result;
 
 try {
-  const url = `${running.origin}/?net=0`;
+  const url = checkNet ? `${running.origin}/` : `${running.origin}/?net=0`;
   const bin = resolveBrowserBin(browser);
   if (browser === "chrome") {
     const flags = [
@@ -189,6 +191,7 @@ const snap = result.snapshot;
 const checks = [
   ["no test error", result.error === null],
   ["cross-origin isolated", snap?.isolated === true],
+  ["worker mode active", snap?.worker === true],
   ["VM reached running phase", snap?.phase === "running"],
   ["boot time recorded", typeof snap?.bootMs === "number" && snap.bootMs > 0],
   [
@@ -204,6 +207,15 @@ const checks = [
     "9p dropped sample resolved in rustel query",
     result.dropExitCode === 0 && String(result.dropStdout || "").includes("1 event"),
   ],
+  ["Linux Shell tab responds cleanly", result.shellOk === true],
+  ...(checkNet
+    ? [
+        [
+          `Wisp HTTPS bank rolandtr909 loaded (${result.wispFetchMs ?? "?"} ms)`,
+          result.wispOk === true,
+        ],
+      ]
+    : []),
 ];
 
 console.log(JSON.stringify(result, null, 2));
