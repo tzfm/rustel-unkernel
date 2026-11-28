@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>rustel studio (unkernel)</title>
+    <link rel="stylesheet" href="/vendor/wterm-dom/src/terminal.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "@wterm/dom": "/vendor/wterm-dom/dist/index.js",
+          "@wterm/core": "/vendor/wterm-core/dist/index.js",
+          "unkernel/web": "/vendor/unkernel/web.mjs"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header id="bar">
+      <span class="title">rustel studio · unkernel</span>
+      <span id="status" class="pill">checking browser...</span>
+      <button id="audio-btn" class="btn warn" type="button">Enable Audio</button>
+      <label class="pill file-pill">
+        Add samples
+        <input id="file-input" type="file" multiple accept="audio/*" hidden />
+      </label>
+      <span id="samples-pill" class="pill">/samples: 1 bank</span>
+      <span id="metrics" class="pill">vm: starting</span>
+      <span id="drop-hint">Drop .wav/.mp3/.ogg files anywhere to mount under /samples</span>
+    </header>
+    <main id="term-wrap">
+      <div id="term"></div>
+    </main>
+    <div id="drop-overlay" aria-hidden="true">Drop audio files to mount into /samples (9p)</div>
+    <script type="module" src="/app.mjs"></script>
+  </body>
+</html>
