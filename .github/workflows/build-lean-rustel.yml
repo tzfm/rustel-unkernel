@@ -46,13 +46,23 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: lean-rustel-arm64-v${{ env.RUSTEL_VERSION }}-${{ hashFiles('Cargo.lock') }}
+          key: lean-rustel-s-arm64-v${{ env.RUSTEL_VERSION }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            lean-rustel-s-arm64-v${{ env.RUSTEL_VERSION }}-
+            lean-rustel-arm64-v${{ env.RUSTEL_VERSION }}-
 
-      - name: Build lean rustel binary (studio + extensions + themes + opus, no video/hydra/vst/gamepad/serial)
+      - name: Build lean rustel binary (opt-level=s overall, opt-level=3 for audio/DSP crates)
         run: |
           cargo build --locked --release -p rustel \
             --no-default-features \
-            --features studio,extensions,themes,opus
+            --features studio,extensions,themes,opus \
+            --config 'profile.release.opt-level="s"' \
+            --config 'profile.release.package.rustel-audio.opt-level=3' \
+            --config 'profile.release.package.rustel-voice.opt-level=3' \
+            --config 'profile.release.package.rustel-core.opt-level=3' \
+            --config 'profile.release.package.rustel-scheduler.opt-level=3' \
+            --config 'profile.release.package.rustel-kabel.opt-level=3' \
+            --config 'profile.release.package.rustfft.opt-level=3'
 
       - name: Inspect and verify binary
         run: |
@@ -85,13 +95,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="lean-rustel-v${RUSTEL_VERSION}"
+          TAG="lean-rustel-v${RUSTEL_VERSION}-s"
           ARCHIVE="rustel_lean_v${RUSTEL_VERSION}_linux_arm64.tar.gz"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" --clobber --repo "$GITHUB_REPOSITORY" "$ARCHIVE" SHA256SUMS
           else
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
-              --title "Lean Rustel ARM64 v${RUSTEL_VERSION}" \
-              --notes "Lean aarch64 Linux build of tzfm/rustel v${RUSTEL_VERSION} (--no-default-features --features studio,extensions,themes,opus) tailored for browser micro-Linux." \
+              --title "Lean Rustel ARM64 v${RUSTEL_VERSION} (size-opt + O3 DSP)" \
+              --notes "Size-optimized aarch64 Linux build of tzfm/rustel v${RUSTEL_VERSION} (--no-default-features --features studio,extensions,themes,opus, opt-level=s globally with opt-level=3 on audio/DSP crates)." \
               "$ARCHIVE" SHA256SUMS
           fi
