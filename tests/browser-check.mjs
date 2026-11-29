@@ -28,6 +28,17 @@ async function run() {
     app.term?.focus();
     await sleep(150);
 
+    // Verify full-viewport, zero-chrome studio presentation.
+    const rect = app.termEl.getBoundingClientRect();
+    const splash = document.getElementById("splash");
+    result.fullViewport =
+      document.querySelector("header") === null &&
+      Math.round(rect.left) === 0 &&
+      Math.round(rect.top) === 0 &&
+      Math.abs(rect.width - window.innerWidth) <= 1 &&
+      Math.abs(rect.height - window.innerHeight) <= 1 &&
+      (splash === null || splash.classList.contains("done"));
+
     // Send Ctrl+Enter to evaluate and play the starter score.
     const keyTarget = app.termEl.querySelector("textarea, input, [tabindex]") || app.termEl;
     keyTarget.dispatchEvent(
@@ -66,23 +77,6 @@ async function run() {
     result.dropExitCode = query.exitCode;
     result.dropStdout = query.stdout;
 
-    // Verify Linux Shell tab opens and executes a command cleanly.
-    await app.openShell();
-    const shellWait = performance.now() + 8000;
-    while (!app.shellPty && performance.now() < shellWait) {
-      await sleep(50);
-    }
-    if (!app.shellPty) throw new Error("Linux Shell PTY failed to start");
-    await sleep(250);
-    await app.shellPty.write("echo SHELL_TAB_OK && nproc\r");
-    const markerEnd = performance.now() + 8000;
-    while (!app.shellOutput.includes("SHELL_TAB_OK") && performance.now() < markerEnd) {
-      await sleep(50);
-    }
-    result.shellOk = app.shellOutput.includes("SHELL_TAB_OK");
-    // Switch back to Studio tab.
-    app.tabStudioBtn.click();
-
     // Verify online sample bank fetch over Wisp HTTPS when networking is enabled.
     // Use `rustel render` so we don't contend with the running studio's ALSA hw:0,0 handle.
     if (app.netEnabled) {
@@ -100,7 +94,6 @@ async function run() {
           },
         },
       );
-      // Read the rendered WAV directly and compute its PCM16 peak to verify non-silent audio.
       const wav = await app.vm.exec("cat", ["/tmp/tr909.wav"], {
         encoding: "buffer",
         timeout: 10_000,

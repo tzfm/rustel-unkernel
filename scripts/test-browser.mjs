@@ -207,7 +207,7 @@ const checks = [
     "9p dropped sample resolved in rustel query",
     result.dropExitCode === 0 && String(result.dropStdout || "").includes("1 event"),
   ],
-  ["Linux Shell tab responds cleanly", result.shellOk === true],
+  ["full-viewport zero-chrome UI", result.fullViewport === true],
   ...(checkNet
     ? [
         [

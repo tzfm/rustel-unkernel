@@ -31,7 +31,7 @@ jobs:
           path: |
             .cache
             ~/.cache/unkernel
-          key: rootfs-cache-${{ hashFiles('scripts/build-rootfs.mjs', 'package-lock.json') }}
+          key: rootfs-cache-${{ hashFiles('scripts/build-rootfs.mjs', 'scripts/fetch-sdk.mjs', 'package-lock.json') }}
 
       - run: npm ci --ignore-scripts
 

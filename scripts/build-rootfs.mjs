@@ -30,8 +30,8 @@ const DEFAULT_OUT = join(ROOT, "dist/distros/micro-rustel.erofs");
 
 const RUSTEL_VERSION = "0.1.10";
 const RUSTEL_TARBALL = `rustel_lean_v${RUSTEL_VERSION}_linux_arm64.tar.gz`;
-const RUSTEL_URL = `https://github.com/tzfm/rustel-unkernel/releases/download/lean-rustel-v${RUSTEL_VERSION}/${RUSTEL_TARBALL}`;
-const RUSTEL_SHA256 = "31d2597eed2809abe6d95a6ed473feaad07618525ee6064b4eb1670a36fffdd4";
+const RUSTEL_URL = `https://github.com/tzfm/rustel-unkernel/releases/download/lean-rustel-v${RUSTEL_VERSION}-s/${RUSTEL_TARBALL}`;
+const RUSTEL_SHA256 = "275ad5e6134ce0015a5c2cc95a0999ac405b3173bb4c635adfd9004c0d2c9316";
 
 function sha256File(path) {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
@@ -157,8 +157,8 @@ mkdir -p \\
   "$ROOT/usr/share/alsa/pcm" "$ROOT/lib/aarch64-linux-gnu"
 chmod 1777 "$ROOT/tmp"
 
-cp -L /run/kw-lower/bin/busybox "$ROOT/bin/busybox"
-chmod 755 "$ROOT/bin/busybox"
+# Reuse busybox from the custom initramfs lower layer (/run/kw-lower/bin/busybox).
+ln -s /run/kw-lower/bin/busybox "$ROOT/bin/busybox"
 for a in sh ash ls cat echo mkdir rmdir mount umount chmod chown sysctl sleep ps pidof grep head tail free env stty true false test rm cp mv ln hostname ip ifconfig route nslookup ping wget vi less find xargs wc sort uniq tr sed awk cut df du top clear id uname date touch tar gzip gunzip which basename dirname readlink nproc dd; do
   ln -s busybox "$ROOT/bin/$a"
 done
@@ -202,9 +202,9 @@ printf 'passwd: files\\ngroup: files\\nhosts: files dns\\n' > "$ROOT/etc/nsswitc
 printf 'nameserver 10.0.2.3\\n' > "$ROOT/etc/resolv.conf"
 
 cat > "$ROOT/home/user/demo.js" << 'SCOREEOF'
-// rustel studio inside unkernel (Linux 7.3 Wasm + aarch64 kwemu)
-// Press Ctrl+Enter to play. Online banks (rolandtr909, hh, oh, gm_piano) load
-// over HTTPS via Wisp. Drop .wav/.mp3/.ogg files onto the page for /samples.
+// rustel studio — press Ctrl+Enter to play
+// Online banks (rolandtr909, hh, oh, gm_piano) load automatically.
+// Drop .wav/.mp3/.ogg files onto the window to mount them under /samples.
 setcps(0.55)
 stack(
   note("c3 e3 g3 b3 a3 g3 e3 d3").s("sawtooth").lpf(1400).gain(0.35),

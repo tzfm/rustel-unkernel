@@ -235,25 +235,19 @@ try {
     writeFileSync(options.screenshot, Buffer.from(shot.data, "base64"));
   }
 
-  // Test Linux Shell tab & Wisp HTTPS rolandtr909 inside the live booted VM.
+  // Verify full-viewport edge-to-edge studio UI (zero chrome) and Wisp HTTPS rolandtr909.
   const extra = await evalJson(`(async () => {
     const app = window.__rustelUnkernel;
     const out = {};
-    await app.openShell();
-    const t0 = performance.now();
-    while (!app.shellPty && performance.now() - t0 < 8000) await new Promise((r) => setTimeout(r, 50));
-    if (app.shellPty) {
-      await new Promise((r) => setTimeout(r, 200));
-      await app.shellPty.write("echo LIVE_SHELL_OK && uname -r\\r");
-      const t1 = performance.now();
-      while (!app.shellOutput.includes("LIVE_SHELL_OK") && performance.now() - t1 < 8000) {
-        await new Promise((r) => setTimeout(r, 50));
-      }
-      out.shellOk = app.shellOutput.includes("LIVE_SHELL_OK");
-    } else {
-      out.shellOk = false;
-    }
-    app.tabStudioBtn.click();
+    const rect = app.termEl.getBoundingClientRect();
+    const splash = document.getElementById("splash");
+    out.fullViewport =
+      document.querySelector("header") === null &&
+      Math.round(rect.left) === 0 &&
+      Math.round(rect.top) === 0 &&
+      Math.abs(rect.width - window.innerWidth) <= 1 &&
+      Math.abs(rect.height - window.innerHeight) <= 1 &&
+      (splash === null || splash.classList.contains("done"));
 
     if (${options.wisp ? "true" : "false"} && app.netEnabled) {
       const wt0 = performance.now();
@@ -330,7 +324,7 @@ try {
       `ALSA PCM chunks > 0 (got ${finalSnap?.soundStats?.chunks ?? 0})`,
       (finalSnap?.soundStats?.chunks ?? 0) > 0,
     ],
-    ["Linux Shell tab responds cleanly", extra.shellOk === true],
+    ["full-viewport zero-chrome UI", extra.fullViewport === true],
     [
       `Wisp HTTPS rolandtr909 OK (${extra.wispFetchMs ?? "?"} ms, peak ${extra.wispPeak ?? 0})`,
       extra.wispOk === true,

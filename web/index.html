@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>rustel studio (unkernel)</title>
+    <title>rustel studio</title>
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231f6feb'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold' font-size='18'%3ER%3C/text%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23121419'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%237aa2f7' font-family='monospace' font-weight='bold' font-size='18'%3ER%3C/text%3E%3C/svg%3E"
     />
     <link rel="stylesheet" href="/vendor/wterm-dom/src/terminal.css" />
     <link rel="stylesheet" href="/style.css" />
@@ -21,29 +21,14 @@
     </script>
   </head>
   <body>
-    <header id="bar">
-      <span class="title">rustel studio · unkernel</span>
-      <span id="status" class="pill">checking browser...</span>
-      <button id="audio-btn" class="btn warn" type="button">Enable Audio</button>
-      <div class="tab-group">
-        <button id="tab-studio" class="pill tab-btn active" type="button">Studio</button>
-        <button id="tab-shell" class="pill tab-btn" type="button">Linux Shell</button>
-      </div>
-      <label class="pill file-pill">
-        Add samples
-        <input id="file-input" type="file" multiple accept="audio/*" hidden />
-      </label>
-      <span id="samples-pill" class="pill">/samples: 1 bank</span>
-      <span id="net-pill" class="pill">net: connecting</span>
-      <span id="metrics" class="pill">vm: starting</span>
-      <span id="drop-hint">Drop .wav/.mp3/.ogg files anywhere to mount under /samples</span>
-      <a class="pill link-pill" href="https://github.com/tzfm/rustel-unkernel" target="_blank" rel="noopener">Source</a>
-    </header>
-    <main id="term-wrap">
-      <div id="term" class="term-pane"></div>
-      <div id="term-shell" class="term-pane hidden"></div>
-    </main>
-    <div id="drop-overlay" aria-hidden="true">Drop audio files to mount into /samples (9p)</div>
+    <main id="term"></main>
+    <div id="splash" aria-live="polite">
+      <span class="splash-dot" aria-hidden="true"></span>
+      <span id="splash-text">Starting rustel studio…</span>
+    </div>
+    <button id="audio-toast" type="button" hidden>Click anywhere to enable audio</button>
+    <div id="sample-toast" aria-live="polite" hidden></div>
+    <div id="drop-overlay" aria-hidden="true">Drop audio files to add to /samples</div>
     <script type="module" src="/app.mjs"></script>
   </body>
 </html>
