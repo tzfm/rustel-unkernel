@@ -55,10 +55,6 @@ sh scripts/gate
 
 Lint, Node VM checks and a muted headless Firefox run.
 
-## Deploy
-
-Every push to `main` deploys to Vercel from GitHub Actions.
-
 ## License
 
 AGPL-3.0-or-later. See [NOTICE.md](NOTICE.md).
