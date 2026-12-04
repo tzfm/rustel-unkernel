@@ -157,8 +157,9 @@ mkdir -p \\
   "$ROOT/usr/share/alsa/pcm" "$ROOT/lib/aarch64-linux-gnu"
 chmod 1777 "$ROOT/tmp"
 
-# Reuse busybox from the custom initramfs lower layer (/run/kw-lower/bin/busybox).
-ln -s /run/kw-lower/bin/busybox "$ROOT/bin/busybox"
+# The base checks the image's own /bin/sh before it switches root, so the
+# image carries the base's busybox (the builder VM's lower layer).
+cp -L /run/kw-lower/bin/busybox "$ROOT/bin/busybox"
 for a in sh ash ls cat echo mkdir rmdir mount umount chmod chown sysctl sleep ps pidof grep head tail free env stty true false test rm cp mv ln hostname ip ifconfig route nslookup ping wget vi less find xargs wc sort uniq tr sed awk cut df du top clear id uname date touch tar gzip gunzip which basename dirname readlink nproc dd; do
   ln -s busybox "$ROOT/bin/$a"
 done
@@ -199,7 +200,9 @@ printf 'root:x:0:\\ntty:x:5:\\naudio:x:29:root,user\\nuser:x:1000:\\n' > "$ROOT/
 printf '127.0.0.1 localhost\\n' > "$ROOT/etc/hosts"
 printf 'rustel-micro\\n' > "$ROOT/etc/hostname"
 printf 'passwd: files\\ngroup: files\\nhosts: files dns\\n' > "$ROOT/etc/nsswitch.conf"
-printf 'nameserver 10.0.2.3\\n' > "$ROOT/etc/resolv.conf"
+# Wisp answers DNS with placeholders in 198.18.0.0/15, which rustel's sample
+# fetcher refuses. DNS over TCP to a public resolver returns real addresses.
+printf 'nameserver 1.1.1.1\\nnameserver 8.8.8.8\\noptions use-vc\\n' > "$ROOT/etc/resolv.conf"
 
 cat > "$ROOT/home/user/demo.js" << 'SCOREEOF'
 // rustel studio — press Ctrl+Enter to play
@@ -216,6 +219,7 @@ echo "micro" > "$ROOT/usr/lib/kw-distro"
 echo "${imageId}" > "$ROOT/usr/lib/kw-image"
 
 cat > "$ROOT/etc/inittab" << 'INITTABEOF'
+::sysinit:/usr/lib/kw/rc
 ::sysinit:/etc/micro-sysinit
 ::respawn:/usr/bin/kwbox tty serve
 ::ctrlaltdel:/sbin/reboot
@@ -225,18 +229,13 @@ INITTABEOF
 cat > "$ROOT/etc/micro-sysinit" << 'SYSEOF'
 #!/bin/sh
 echo 1 > /proc/sys/vm/overcommit_memory
-mkdir -p /dev/pts /dev/shm /run/lock /samples /home/user/.rustel /home/user/.config
-mountpoint -q /dev/pts || mount -t devpts -o gid=5,mode=620,ptmxmode=666 devpts /dev/pts 2>/dev/null || true
-mountpoint -q /dev/shm || mount -t tmpfs -o nosuid,nodev,mode=1777 tmpfs /dev/shm 2>/dev/null || true
-[ -e /dev/fd ] || ln -s /proc/self/fd /dev/fd
-hostname rustel-micro 2>/dev/null || true
+mkdir -p /samples /home/user/.rustel /home/user/.config
 ip link set lo up 2>/dev/null || true
 if [ -d /sys/class/net/eth0 ]; then
   ip link set eth0 up 2>/dev/null || true
   ip addr add 10.0.2.15/24 dev eth0 2>/dev/null || true
   ip route add default via 10.0.2.2 dev eth0 2>/dev/null || true
 fi
-chmod 0666 /dev/snd/* 2>/dev/null || true
 chown -R 1000:1000 /home/user 2>/dev/null || true
 SYSEOF
 chmod 755 "$ROOT/etc/micro-sysinit"

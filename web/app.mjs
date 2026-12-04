@@ -2,7 +2,6 @@ import { WTerm } from "@wterm/dom";
 import { checkSupport, createAudioOut, createKernel, MemoryFs } from "unkernel/web";
 
 const PUBLIC_WISP_RELAYS = ["wss://wisp.mercurywork.shop/", "wss://anura.pro/"];
-const DOH_ENDPOINTS = ["https://cloudflare-dns.com/dns-query", "https://dns.google/resolve"];
 
 const params = new URLSearchParams(location.search);
 const defaultCpus = crossOriginIsolated
@@ -199,23 +198,9 @@ if (typeof ResizeObserver === "function") {
   new ResizeObserver(scheduleFit).observe(termEl);
 }
 
-// Start streaming-compiling the pre-split Wasm kernel in parallel with terminal init.
-const useSmpKernel = requestedWorker && requestedCpus > 1 && crossOriginIsolated;
-const kernelUrl = useSmpKernel
-  ? "/vendor/unkernel/unkernel-rustel-smp.wasm"
-  : "/vendor/unkernel/unkernel-rustel-up.wasm";
-const distroUrl = "/distros/micro-rustel.erofs";
-
-async function compileKernelModule(url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${url}`);
-  if (typeof WebAssembly.compileStreaming === "function") {
-    return await WebAssembly.compileStreaming(res);
-  }
-  return await WebAssembly.compile(await res.arrayBuffer());
-}
-
-const kernelPromise = compileKernelModule(kernelUrl).catch((err) => ({ __err: err }));
+// The stock kernel: the SDK applies its SMP patch when cpus is above 1.
+const kernelUrl = new URL("/vendor/unkernel/unkernel.wasm", location.href).href;
+const distroUrl = new URL("/distros/micro-rustel.erofs", location.href).href;
 
 await term.init();
 term.fit();
@@ -257,9 +242,7 @@ if (!support.ok) {
   state.phase = "booting";
 
   const wispUrls = customWisp ? [customWisp] : PUBLIC_WISP_RELAYS;
-  const net = enableNet
-    ? { kind: "net", backend: { kind: "wisp", servers: wispUrls, doh: DOH_ENDPOINTS } }
-    : undefined;
+  const net = enableNet ? { kind: "net", backend: { kind: "wisp", servers: wispUrls } } : undefined;
 
   const guestEnv = {
     TERM: "xterm-256color",
@@ -269,11 +252,8 @@ if (!support.ok) {
   };
 
   try {
-    const compiled = await kernelPromise;
-    if (compiled && "__err" in compiled) throw compiled.__err;
-
     const vm = await createKernel({
-      kernel: compiled,
+      kernel: kernelUrl,
       distro: distroUrl,
       worker: requestedWorker,
       cpus: requestedCpus,

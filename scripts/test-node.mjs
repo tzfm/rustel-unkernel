@@ -9,15 +9,9 @@ import { createKernel, directBackend, MemoryFs } from "unkernel/node";
 
 const ROOT = join(import.meta.dirname, "..");
 const ROOTFS = join(ROOT, "dist/distros/micro-rustel.erofs");
-const KERNEL_SMP = join(ROOT, "dist/vendor/unkernel/unkernel-rustel-smp.wasm");
-const KERNEL_UP = join(ROOT, "dist/vendor/unkernel/unkernel-rustel-up.wasm");
 
 if (!existsSync(ROOTFS)) {
   console.error("Missing dist/distros/micro-rustel.erofs. Run: node scripts/build-rootfs.mjs");
-  process.exit(1);
-}
-if (!existsSync(KERNEL_SMP) || !existsSync(KERNEL_UP)) {
-  console.error("Missing custom rustel kernels. Run: node scripts/fetch-sdk.mjs");
   process.exit(1);
 }
 
@@ -61,7 +55,6 @@ const sampleFs = new MemoryFs({
 const sound = { chunks: 0, frames: 0, peak: 0 };
 
 const vm = await createKernel({
-  kernel: KERNEL_SMP,
   distro: ROOTFS,
   cpus: 2,
   memoryMiB: 192,
@@ -102,7 +95,7 @@ try {
 
   const netCheck = await vm.exec("sh", [
     "-c",
-    "test -s /etc/ssl/certs/ca-certificates.crt && grep -q 10.0.2.3 /etc/resolv.conf && ip addr show eth0 | grep -q 10.0.2.15",
+    "test -s /etc/ssl/certs/ca-certificates.crt && grep -q use-vc /etc/resolv.conf && ip addr show eth0 | grep -q 10.0.2.15",
   ]);
   checks.push(["guest eth0, DNS, and CA certificates configured", netCheck.exitCode === 0]);
 
@@ -162,14 +155,13 @@ try {
   checks.push(["rustel play exits 0", play.exitCode === 0]);
   checks.push([`ALSA PCM chunks > 0 (got ${sound.chunks})`, sound.chunks > 0]);
   checks.push([`ALSA PCM peak > 0 (got ${sound.peak})`, sound.peak > 0]);
-  checks.push([`custom SMP kernel booted 2 CPUs (got ${vm.stats().cpus})`, vm.stats().cpus === 2]);
+  checks.push([`SMP kernel booted 2 CPUs (got ${vm.stats().cpus})`, vm.stats().cpus === 2]);
 } finally {
   await vm.stop();
 }
 
-// Verify custom UP kernel (used as non-COI single-CPU fallback) also boots cleanly.
+// One CPU is the fallback of a page without cross-origin isolation.
 const upVm = await createKernel({
-  kernel: KERNEL_UP,
   distro: ROOTFS,
   cpus: 1,
   memoryMiB: 192,
@@ -180,7 +172,7 @@ try {
     timeout: 15_000,
   });
   checks.push([
-    "custom UP kernel boots and runs rustel --version",
+    "one CPU boots and runs rustel --version",
     upCheck.exitCode === 0 && upCheck.stdout.includes("rustel"),
   ]);
 } finally {

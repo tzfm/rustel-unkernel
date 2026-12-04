@@ -1,6 +1,6 @@
 // Stages a Vercel Build Output API v3 directory at dist/vercel/.vercel/output
 // containing the full-viewport studio UI, vendored browser modules, content-hashed
-// tiny Rustel kernels and micro-rustel.erofs, and COOP/COEP headers for SMP.
+// the stock unkernel kernel and micro-rustel.erofs, and COOP/COEP headers for SMP.
 //
 //     node scripts/vercel-output.mjs
 
@@ -18,7 +18,7 @@ import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "..");
 const ROOTFS = join(ROOT, "dist/distros/micro-rustel.erofs");
-const VENDOR_UNKERNEL = join(ROOT, "dist/vendor/unkernel");
+const VENDOR_UNKERNEL = join(ROOT, "node_modules/unkernel/dist");
 const TARGET = join(ROOT, "dist/vercel");
 const OUTPUT = join(TARGET, ".vercel/output");
 const STATIC = join(OUTPUT, "static");
@@ -27,14 +27,9 @@ if (!existsSync(ROOTFS)) {
   console.error("Missing dist/distros/micro-rustel.erofs. Run: node scripts/build-rootfs.mjs");
   process.exit(1);
 }
-for (const req of [
-  "web.mjs",
-  "_chunks/core.mjs",
-  "unkernel-rustel-smp.wasm",
-  "unkernel-rustel-up.wasm",
-]) {
+for (const req of ["web.mjs", "_chunks/core.mjs", "unkernel.wasm"]) {
   if (!existsSync(join(VENDOR_UNKERNEL, req))) {
-    console.error(`Missing dist/vendor/unkernel/${req}. Run: node scripts/fetch-sdk.mjs`);
+    console.error(`Missing node_modules/unkernel/dist/${req}. Run: npm ci --ignore-scripts`);
     process.exit(1);
   }
 }
@@ -68,26 +63,22 @@ const rootfsName = `micro-rustel.${rootfsHash}.erofs`;
 mkdirSync(join(STATIC, "distros"), { recursive: true });
 copyFileSync(ROOTFS, join(STATIC, "distros", rootfsName));
 
-// Content-hashed immutable tiny custom kernels + minified DoH-enabled browser SDK
-const smpSrc = join(VENDOR_UNKERNEL, "unkernel-rustel-smp.wasm");
-const upSrc = join(VENDOR_UNKERNEL, "unkernel-rustel-up.wasm");
-const smpName = `unkernel-rustel-smp.${shortHash(smpSrc)}.wasm`;
-const upName = `unkernel-rustel-up.${shortHash(upSrc)}.wasm`;
-
-mkdirSync(join(STATIC, "vendor/unkernel/_chunks"), { recursive: true });
-copyFileSync(smpSrc, join(STATIC, "vendor/unkernel", smpName));
-copyFileSync(upSrc, join(STATIC, "vendor/unkernel", upName));
-copyFileSync(join(VENDOR_UNKERNEL, "web.mjs"), join(STATIC, "vendor/unkernel/web.mjs"));
-copyFileSync(
-  join(VENDOR_UNKERNEL, "_chunks/core.mjs"),
-  join(STATIC, "vendor/unkernel/_chunks/core.mjs"),
+// Content-hashed immutable stock kernel and the browser SDK modules
+const kernelSrc = join(VENDOR_UNKERNEL, "unkernel.wasm");
+const kernelName = `unkernel.${shortHash(kernelSrc)}.wasm`;
+// node.mjs and cli-imports.mjs serve the Node entry only.
+copyFiltered(
+  join(VENDOR_UNKERNEL, "_chunks"),
+  join(STATIC, "vendor/unkernel/_chunks"),
+  (name) => name.endsWith(".mjs") && name !== "node.mjs" && name !== "cli-imports.mjs",
 );
+copyFileSync(kernelSrc, join(STATIC, "vendor/unkernel", kernelName));
+copyFileSync(join(VENDOR_UNKERNEL, "web.mjs"), join(STATIC, "vendor/unkernel/web.mjs"));
 
 // Rewrite staged app.mjs to point at the content-hashed immutable kernel & rootfs URLs.
 const stagedAppPath = join(STATIC, "app.mjs");
 const stagedApp = readFileSync(stagedAppPath, "utf8")
-  .replaceAll("/vendor/unkernel/unkernel-rustel-smp.wasm", `/vendor/unkernel/${smpName}`)
-  .replaceAll("/vendor/unkernel/unkernel-rustel-up.wasm", `/vendor/unkernel/${upName}`)
+  .replaceAll("/vendor/unkernel/unkernel.wasm", `/vendor/unkernel/${kernelName}`)
   .replaceAll("/distros/micro-rustel.erofs", `/distros/${rootfsName}`);
 writeFileSync(stagedAppPath, stagedApp);
 
@@ -142,4 +133,4 @@ const config = {
 };
 
 writeFileSync(join(OUTPUT, "config.json"), `${JSON.stringify(config, null, 2)}\n`);
-console.log(`Staged dist/vercel/.vercel/output (${smpName}, ${upName}, ${rootfsName})`);
+console.log(`Staged dist/vercel/.vercel/output (${kernelName}, ${rootfsName})`);

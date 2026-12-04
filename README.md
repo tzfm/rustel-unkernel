@@ -1,6 +1,6 @@
 # rustel-unkernel
 
-Boot [rustel](https://github.com/tzfm/rustel) studio edge-to-edge in your browser inside a stripped custom micro-Linux Wasm VM built from [tzfm/unkernel](https://github.com/tzfm/unkernel), with live ALSA-to-Web-Audio playback, Wisp HTTPS online sample banks, and drag-and-drop `/samples` over 9p.
+Boot [rustel](https://github.com/tzfm/rustel) studio edge-to-edge in your browser inside a micro-Linux Wasm VM on stock [unkernel](https://github.com/pithings/unkernel), with live ALSA-to-Web-Audio playback, Wisp HTTPS online sample banks, and drag-and-drop `/samples` over 9p.
 
 This repository powers [vm.rustel.cc](https://vm.rustel.cc/). For a small, low-memory browser studio built directly on WebAssembly, use [rustel-webapp](https://github.com/tzfm/rustel-webapp).
 
@@ -10,7 +10,6 @@ You need Node 24 and Chrome 137+ or Firefox 153+ (WebAssembly JSPI is required).
 
 ```sh
 npm ci --ignore-scripts
-npm run fetch:sdk
 npm run build:rootfs
 npm run dev
 ```
@@ -38,28 +37,29 @@ browser tab (COOP + COEP, 100dvw x 100dvh)
 | @wterm/dom terminal (TrueColor, Kitty keyboard, Braille)             |
 |   | vsock PTY                                                        |
 |   v                                                                  |
-| unkernel-rustel-smp.wasm (Linux 7.3 + aarch64 kwemu JIT, 2-3 CPUs)   |
-|   |-- rootfs: dist/distros/micro-rustel.erofs (zstd-15, 13.1 MiB)    |
-|   |   |-- /usr/bin/rustel v0.1.10 (lean studio build) + 7 shlibs     |
+| unkernel.wasm (stock, Linux 7.3 + aarch64 kwemu JIT, 2-3 CPUs)       |
+|   |-- rootfs: dist/distros/micro-rustel.erofs (zstd-15, 13.7 MiB)    |
+|   |   |-- /usr/bin/rustel v0.1.10 (lean studio build) + busybox      |
 |   |   |-- /etc/micro-sysinit (vm.overcommit_memory=1)                |
 |   |   |-- /etc/asound.conf (pcm.!default -> plug:hw:0,0)             |
 |   |-- /samples: host MemoryFs over 9P2000.L                          |
 |   |-- /dev/snd/pcmC0D0p -> kwsnd -> AudioWorklet (48 kHz)            |
-|   |-- eth0 -> kwnet -> Wisp TLS + DoH DNS (online sample banks)      |
+|   |-- eth0 -> kwnet -> Wisp TLS, DNS over TCP (online sample banks)  |
 +----------------------------------------------------------------------+
 ```
 
 Key browser optimizations:
 
-1. **Custom stripped Linux 7.3 Wasm kernels** (`tzfm/unkernel` `rustel-v1`): Removes unused GPU/DRM, framebuffer, input, ext4, FUSE, netfilter, cgroups, namespaces, IPv6, and desktop guest utilities (`unkernel-rustel-smp.wasm` is `7.18 MiB` raw / `2.36 MiB` brotli; `unkernel-rustel-up.wasm` is `6.78 MiB` raw / `2.28 MiB` brotli). Pre-split UP/SMP binaries stream directly through `WebAssembly.compileStreaming` in parallel with terminal initialization.
-2. **Lean `rustel` rootfs (`micro-rustel.erofs`)**: Built with `--no-default-features --features studio,extensions,themes,opus` (`opt-level="s"` globally, `opt-level=3` on audio/DSP crates), deduplicated BusyBox, pruned ALSA card configs, `zstd` level 15 with 128 KiB pclusters, and a `KWDISTRO` prefetch header so the browser downloads the entire `13.1 MiB` image in one cacheable HTTP request.
-3. **Immutable content-hashed assets**: The Vercel deploy output hashes `.wasm` and `.erofs` filenames with `Cache-Control: public, max-age=31536000, immutable` for near-instant repeat loads.
-4. **Worker-mode Wisp + DoH**: Runs the VM off the main thread (`worker: true`) with serializable Wisp relay and DoH endpoints so `rustel` resolves real public IPv4 addresses for online banks (`rolandtr909`, `hh`, `oh`, `gm_piano`, etc.).
+1. Stock kernel. The page loads `unkernel.wasm` from the `unkernel` npm package without patches (`12.2 MiB` raw, `3.7 MiB` brotli). The SDK applies the kernel's SMP patch when `cpus` is above 1.
+2. Lean `rustel` rootfs (`micro-rustel.erofs`). It is built with `--no-default-features --features studio,extensions,themes,opus` (`opt-level="s"` globally, `opt-level=3` on the audio and DSP crates), the base's BusyBox, pruned ALSA card configs, `zstd` level 15 with 128 KiB pclusters, and a `KWDISTRO` prefetch header, so the browser downloads the whole `13.7 MiB` image in one cacheable HTTP request.
+3. Immutable content-hashed assets. The Vercel deploy output hashes the `.wasm` and `.erofs` file names and serves them with `Cache-Control: public, max-age=31536000, immutable`.
+4. Worker mode. The VM runs off the main thread (`worker: true`), so the terminal and Web Audio do not wait for the guest.
 
-Two guest settings make `rustel` run cleanly inside `unkernel`:
+Three guest settings make `rustel` run cleanly inside `unkernel`:
 
 1. `vm.overcommit_memory=1` in `/etc/micro-sysinit`. The `rustel` transpiler reserves a 256 MiB parser thread stack (`PARSE_STACK_BYTES`), which fails under default Linux overcommit rules on guests at or below 256 MiB.
 2. `/etc/asound.conf` routing `pcm.!default` directly to `plug:hw:0,0`. The `unkernel` kernel disables `CONFIG_SND_PCM_TIMER`, so the default ALSA `dmix` plugin fails with a timer error.
+3. `/etc/resolv.conf` with `nameserver 1.1.1.1` and `options use-vc`. Wisp has no DNS, so the SDK answers every name with a placeholder in `198.18.0.0/15`. The `rustel` sample fetcher refuses that range. DNS over TCP goes through Wisp like any connection and returns real addresses.
 
 ## URL parameters
 
@@ -77,7 +77,7 @@ Two guest settings make `rustel` run cleanly inside `unkernel`:
 
 | Metric | rustel-unkernel | rustel-webapp | Cause |
 | --- | --- | --- | --- |
-| Wire download (brotli) | ~15.7 MiB (0 B cached) | ~1.37 MiB | Lean aarch64 `rustel` ELF inside 13.0 MiB EROFS plus 2.36 MiB custom kernel |
+| Wire download (brotli) | ~17.6 MiB (0 B cached) | ~1.37 MiB | Lean aarch64 `rustel` ELF inside a 13.7 MiB EROFS plus the 3.7 MiB stock kernel |
 | Boot to studio (local Chrome) | ~0.85 s | Instant | Streaming Wasm compile + Linux 7.3 boot + EROFS mount |
 | Browser support | Chrome 137+, Firefox 153+, Safari 27+ | Modern Chrome and Firefox | `unkernel` requires WebAssembly JSPI |
 | Fidelity | Full Linux `rustel studio` TUI binary | Dedicated browser editor and engine | Full terminal studio runs inside Linux |
@@ -88,7 +88,7 @@ Two guest settings make `rustel` run cleanly inside `unkernel`:
 sh scripts/gate
 ```
 
-The gate runs Biome, checks for local path leaks, downloads the pinned custom SDK and kernels if missing, builds `dist/distros/micro-rustel.erofs` if missing, boots both SMP and UP images in Node (`overcommit_memory`, `/etc/asound.conf`, 9p sample queries, and silent ALSA PCM playback), and verifies the live page in silent headless Firefox.
+The gate runs Biome, checks for local path leaks, builds `dist/distros/micro-rustel.erofs` if missing, boots the image on 2 CPUs and on 1 CPU in Node (`overcommit_memory`, `/etc/asound.conf`, 9p sample queries, and silent ALSA PCM playback), and verifies the live page in silent headless Firefox.
 
 Run `node scripts/test-browser.mjs --browser chrome` to run the same silent browser verification in headless Chrome, or `node scripts/verify-live.mjs --url https://vm.rustel.cc/` to verify a deployed instance.
 
