@@ -60,7 +60,7 @@ const sampleFs = new MemoryFs({
 });
 
 let sampleToastTimer = null;
-function flashSampleToast(message) {
+function flashToast(message) {
   sampleToastEl.textContent = message;
   sampleToastEl.hidden = false;
   if (sampleToastTimer !== null) clearTimeout(sampleToastTimer);
@@ -112,7 +112,7 @@ addEventListener("drop", async (event) => {
   const files = [...(event.dataTransfer?.files || [])];
   if (files.length > 0) {
     const added = await addDroppedFiles(files);
-    flashSampleToast(`Added ${added.map((a) => a.guestPath).join(", ")}`);
+    flashToast(`Added ${added.map((a) => a.guestPath).join(", ")}`);
   }
 });
 
@@ -260,6 +260,19 @@ if (!support.ok) {
 
   state.phase = "booting";
 
+  // One tab keeps the data disk with your sets. Another tab runs without saving.
+  const keepsData = await new Promise((resolve) => {
+    if (!navigator.locks) return resolve(true);
+    navigator.locks.request("rustel-vm-data", { ifAvailable: true }, (lock) => {
+      resolve(lock !== null);
+      return lock ? new Promise(() => {}) : undefined;
+    });
+  });
+  if (!keepsData) flashToast("rustel is open in another tab. This tab does not save.");
+  const disks = keepsData
+    ? [{ kind: "data", template: "bundled", backend: requestedWorker ? "opfs" : "idb" }]
+    : [];
+
   const wispUrls = customWisp ? [customWisp] : PUBLIC_WISP_RELAYS;
   const net = enableNet ? { kind: "net", backend: { kind: "wisp", servers: wispUrls } } : undefined;
 
@@ -280,6 +293,7 @@ if (!support.ok) {
       sound: audio,
       net,
       onProgress: boot.progress,
+      disks,
       mounts: {
         "/samples": { fs: sampleFs, readOnly: true },
       },

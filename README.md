@@ -29,6 +29,10 @@ s("kick")
 
 Run `samples("local:")` again after you drop more files.
 
+## Saving
+
+Your sets stay in this browser between visits. A second tab runs without saving.
+
 ## Guest setup
 
 - `vm.overcommit_memory=1`. The parser reserves a 256 MiB stack.
