@@ -10,6 +10,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -117,6 +118,14 @@ const config = {
       src: "^/(distros|vendor/unkernel)/.*\\.[0-9a-f]{12}\\.(wasm|erofs)$",
       headers: {
         "Cache-Control": "public, max-age=31536000, immutable",
+      },
+      continue: true,
+    },
+    {
+      // Vercel compresses the kernel. The SDK reads this for its progress.
+      src: `^/vendor/unkernel/${kernelName.replaceAll(".", "\\.")}$`,
+      headers: {
+        "x-decoded-length": String(statSync(kernelSrc).size),
       },
       continue: true,
     },

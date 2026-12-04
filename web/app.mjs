@@ -1,5 +1,6 @@
 import { WTerm } from "@wterm/dom";
 import { checkSupport, createAudioOut, createKernel, MemoryFs } from "unkernel/web";
+import { createBootScreen } from "./boot-screen.mjs";
 
 const PUBLIC_WISP_RELAYS = ["wss://wisp.mercurywork.shop/", "wss://anura.pro/"];
 
@@ -16,8 +17,7 @@ const enableNet = params.get("net") !== "0";
 const customWisp = params.get("wisp");
 
 const termEl = document.getElementById("term");
-const splashEl = document.getElementById("splash");
-const splashTextEl = document.getElementById("splash-text");
+const boot = createBootScreen(document.getElementById("splash"));
 const audioToastEl = document.getElementById("audio-toast");
 const sampleToastEl = document.getElementById("sample-toast");
 const dropOverlay = document.getElementById("drop-overlay");
@@ -196,6 +196,29 @@ if (typeof ResizeObserver === "function") {
   new ResizeObserver(scheduleFit).observe(termEl);
 }
 
+// A Mac's Ctrl+V is no paste key, so the browser sends no paste event.
+// The studio's paste chord then takes the browser clipboard, as Cmd+V does.
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+addEventListener(
+  "keydown",
+  (event) => {
+    if (!isMac || !event.ctrlKey || event.metaKey || event.altKey || event.key !== "v") return;
+    event.preventDefault();
+    event.stopPropagation();
+    navigator.clipboard
+      .readText()
+      .then((text) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.setData("text/plain", text);
+        termEl
+          .querySelector("textarea")
+          ?.dispatchEvent(new ClipboardEvent("paste", { clipboardData }));
+      })
+      .catch(() => {});
+  },
+  true,
+);
+
 const kernelUrl = new URL("/vendor/unkernel/unkernel.wasm", location.href).href;
 const distroUrl = new URL("/distros/micro-rustel.erofs", location.href).href;
 
@@ -207,8 +230,7 @@ if (!support.ok) {
   state.phase = "error";
   const msg = support.problems.join("; ");
   state.errors.push(msg);
-  splashEl.classList.add("error");
-  splashTextEl.textContent = `Browser unsupported: ${msg}`;
+  boot.fail(`Browser unsupported: ${msg}`);
 } else {
   const audio = createAudioOut({
     onChange: (nextState) => {
@@ -257,12 +279,14 @@ if (!support.ok) {
       memoryMiB: memMiB,
       sound: audio,
       net,
+      onProgress: boot.progress,
       mounts: {
         "/samples": { fs: sampleFs, readOnly: true },
       },
     });
     state.vm = vm;
     state.bootMs = +(performance.now() - state.t0).toFixed(1);
+    boot.booting();
 
     const spawnArgs =
       mode === "probe"
@@ -298,6 +322,7 @@ if (!support.ok) {
     });
     state.pty = pty;
     state.phase = "running";
+    boot.starting();
     term.focus();
 
     const reader = pty.output.getReader();
@@ -309,10 +334,7 @@ if (!support.ok) {
         const text = decoder.decode(value, { stream: true });
         if (state.altScreenMs === null && text.includes("\x1b[?1049h")) {
           state.altScreenMs = +(performance.now() - state.t0).toFixed(1);
-          splashEl.classList.add("done");
-          setTimeout(() => {
-            splashEl.hidden = true;
-          }, 180);
+          boot.done();
           term.focus();
         }
         term.write(value);
@@ -322,9 +344,6 @@ if (!support.ok) {
     state.phase = "error";
     const msg = err instanceof Error ? err.message : String(err);
     state.errors.push(msg);
-    splashEl.classList.remove("done");
-    splashEl.classList.add("error");
-    splashEl.hidden = false;
-    splashTextEl.textContent = `Startup error: ${msg}`;
+    boot.fail(`Startup error: ${msg}`);
   }
 }

@@ -22,9 +22,16 @@
   </head>
   <body>
     <main id="term"></main>
-    <div id="splash" aria-live="polite">
-      <span class="splash-dot" aria-hidden="true"></span>
-      <span id="splash-text">Starting rustel studio…</span>
+    <div id="splash" role="status" aria-live="polite">
+      <div class="boot-card">
+        <h1 class="boot-title">Starting Linux</h1>
+        <p class="boot-note">A real Linux kernel, running in this tab.</p>
+        <div class="boot-bar" aria-hidden="true"><div class="boot-fill"></div></div>
+        <p class="boot-step">Getting ready</p>
+      </div>
+      <a class="boot-credit" href="https://unkernel.dev/" target="_blank" rel="noopener">
+        powered by <img src="/unkernel.svg" alt="" width="18" height="18" /> unkernel
+      </a>
     </div>
     <button id="audio-toast" type="button" hidden>Click anywhere to enable audio</button>
     <div id="sample-toast" aria-live="polite" hidden></div>
