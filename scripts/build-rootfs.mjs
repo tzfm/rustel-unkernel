@@ -26,7 +26,7 @@ const DEFAULT_OUT = join(ROOT, "dist/distros/micro-rustel.erofs");
 const RUSTEL_VERSION = "0.1.13";
 const RUSTEL_TARBALL = `rustel_lean_v${RUSTEL_VERSION}_linux_arm64.tar.gz`;
 const RUSTEL_URL = `https://github.com/tzfm/rustel-unkernel/releases/download/lean-rustel-v${RUSTEL_VERSION}-s/${RUSTEL_TARBALL}`;
-const RUSTEL_SHA256 = "5bd4efe1fb9455ea076cdac65840ade2e5efa078e51c69fa9c9b62405f97684c";
+const RUSTEL_SHA256 = "da9722c26184cb12085e4d56a906332538ea74571fb05697948e61426dc46f86";
 
 function sha256File(path) {
   return createHash("sha256").update(readFileSync(path)).digest("hex");

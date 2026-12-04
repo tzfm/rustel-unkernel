@@ -200,6 +200,8 @@ const checks = [
     (snap?.soundStats?.chunks ?? 0) > 0,
   ],
   ["the studio imported a dropped sample", result.dropImported === true],
+  ["the studio shows the Generator tab", result.hasGeneratorTab === true],
+  ["the studio shows the Examples tab", result.hasExamplesTab === true],
   ["full-viewport zero-chrome UI", result.fullViewport === true],
   ...(checkNet
     ? [

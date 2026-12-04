@@ -55,6 +55,38 @@ async function run() {
     }
     await sleep(600);
 
+    // Open the Reference column (Ctrl+F) and step onto Examples and Generator.
+    await app.pty.write("\x06");
+    const refOpenEnd = performance.now() + 5000;
+    while (performance.now() < refOpenEnd && !app.termEl.innerText.includes("search:")) {
+      await sleep(100);
+    }
+    await app.pty.write("\x1b[Z");
+    const exEnd = performance.now() + 5000;
+    let hasExamples = false;
+    while (performance.now() < exEnd) {
+      if (app.termEl.innerText.includes("PARTS")) {
+        hasExamples = true;
+        break;
+      }
+      await sleep(100);
+    }
+    await app.pty.write("\x1b[Z");
+    const genEnd = performance.now() + 5000;
+    let hasGen = false;
+    while (performance.now() < genEnd) {
+      const screen = app.termEl.innerText;
+      if (screen.includes("Glassy pulse") && screen.includes("Generate")) {
+        hasGen = true;
+        break;
+      }
+      await sleep(100);
+    }
+    result.hasGeneratorTab = hasGen;
+    result.hasExamplesTab = hasExamples;
+    await app.pty.write("\x1b");
+    await sleep(300);
+
     // 0.1 s of a 220 Hz sine as a mono 16-bit WAV.
     const frames = 4800;
     const wav = new DataView(new ArrayBuffer(44 + frames * 2));
