@@ -1,6 +1,7 @@
 import { WTerm } from "@wterm/dom";
 import { checkSupport, createAudioOut, createKernel, MemoryFs } from "unkernel/web";
 import { createBootScreen } from "./boot-screen.mjs";
+import { scoreFromHash, scoreName } from "./share-link.mjs";
 
 const PUBLIC_WISP_RELAYS = ["wss://wisp.mercurywork.shop/", "wss://anura.pro/"];
 
@@ -219,6 +220,49 @@ addEventListener(
   true,
 );
 
+// The studio saves its last set only on a clean quit, and closing the tab
+// is not one. So the page keeps the last score it opened.
+const LAST_SCORE_KEY = "rustel-vm.score";
+const lastScore = {
+  get() {
+    try {
+      return localStorage.getItem(LAST_SCORE_KEY);
+    } catch {
+      return null;
+    }
+  },
+  set(path) {
+    try {
+      localStorage.setItem(LAST_SCORE_KEY, path);
+    } catch {}
+  },
+};
+
+// The score the studio opens: a shared link's score, else the last one, else the demo.
+async function studioScore(vm) {
+  const text = await scoreFromHash(location.hash);
+  if (location.hash.startsWith("#r=")) flashToast("Open #r= links on app.rustel.cc");
+  if (text === null) {
+    const last = lastScore.get();
+    const kept = last && (await vm.exec("test", ["-e", last], { user: "user" })).exitCode === 0;
+    return kept ? last : "/home/user/demo.js";
+  }
+  history.replaceState(null, "", location.pathname + location.search);
+  const stem = scoreName(text);
+  for (let n = 1; ; n += 1) {
+    const path = `/home/user/links/${n === 1 ? stem : `${stem}-${n}`}.strudel`;
+    const old = await vm.exec("cat", [path], { user: "user" });
+    if (old.exitCode !== 0) {
+      const write = 'mkdir -p /home/user/links && cat > "$1"';
+      await vm.exec("sh", ["-c", write, "sh", path], { user: "user", input: text });
+    } else if (old.stdout !== text) {
+      continue;
+    }
+    lastScore.set(path);
+    return path;
+  }
+}
+
 const kernelUrl = new URL("/vendor/unkernel/unkernel.wasm", location.href).href;
 const distroUrl = new URL("/distros/micro-rustel.erofs", location.href).href;
 
@@ -302,6 +346,7 @@ if (!support.ok) {
     state.bootMs = +(performance.now() - state.t0).toFixed(1);
     boot.booting();
 
+    const scorePath = mode === "studio" ? await studioScore(vm) : null;
     const spawnArgs =
       mode === "probe"
         ? ["studio", "--probe-terminal"]
@@ -319,7 +364,7 @@ if (!support.ok) {
             ]
           : [
               "studio",
-              "/home/user/demo.js",
+              scorePath,
               "--allow-local-samples",
               "/samples",
               "--buffer-frames",

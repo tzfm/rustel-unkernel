@@ -33,6 +33,10 @@ Run `samples("local:")` again after you drop more files.
 
 Your sets stay in this browser between visits. A second tab runs without saving.
 
+## Share links
+
+Put `vm.rustel.cc` in place of `app.rustel.cc` in a link with `#z=` or `#code=`. The score is saved in `~/links` and opens. `#r=` links only open on app.rustel.cc.
+
 ## Guest setup
 
 - `vm.overcommit_memory=1`. The parser reserves a 256 MiB stack.
