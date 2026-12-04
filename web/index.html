@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>rustel studio</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23121419'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%237aa2f7' font-family='monospace' font-weight='bold' font-size='18'%3ER%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/vendor/wterm-dom/src/terminal.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "@wterm/dom": "/vendor/wterm-dom/dist/index.js",
+          "@wterm/core": "/vendor/wterm-core/dist/index.js",
+          "unkernel/web": "/vendor/unkernel/web.mjs"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <main id="term"></main>
+    <div id="splash" role="status" aria-live="polite">
+      <div class="boot-card">
+        <img class="boot-logo" src="/rustel.svg" alt="" width="148" height="36" />
+        <h1 class="boot-title">Starting Rustel Studio</h1>
+        <a class="boot-credit" href="https://unkernel.dev/" target="_blank" rel="noopener">
+          powered by <img src="/unkernel.svg" alt="" width="16" height="16" /> unkernel linux
+        </a>
+        <div class="boot-bar" aria-hidden="true"><div class="boot-fill"></div></div>
+        <p class="boot-stats"></p>
+      </div>
+    </div>
+    <button id="audio-toast" type="button" hidden>Click anywhere to enable audio</button>
+    <div id="sample-toast" aria-live="polite" hidden></div>
+    <div id="drop-overlay" aria-hidden="true">Drop files to import them</div>
+    <script type="module" src="/app.mjs"></script>
+  </body>
+</html>
