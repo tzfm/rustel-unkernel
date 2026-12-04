@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       rustel_version:
-        description: Upstream tzfm/rustel tag version without leading v (e.g. 0.1.10)
+        description: Upstream tzfm/rustel tag version without leading v (e.g. 0.1.13)
         type: string
-        default: "0.1.10"
+        default: "0.1.13"
 
 permissions:
   contents: write
@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     env:
-      RUSTEL_VERSION: ${{ inputs.rustel_version || '0.1.10' }}
+      RUSTEL_VERSION: ${{ inputs.rustel_version || '0.1.13' }}
     steps:
       - name: Checkout tzfm/rustel tag
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -57,6 +57,7 @@ jobs:
             --no-default-features \
             --features studio,extensions,themes,opus \
             --config 'profile.release.opt-level="s"' \
+            --config 'profile.release.package.rustel-engine.opt-level=3' \
             --config 'profile.release.package.rustel-audio.opt-level=3' \
             --config 'profile.release.package.rustel-voice.opt-level=3' \
             --config 'profile.release.package.rustel-core.opt-level=3' \
