@@ -46,8 +46,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: lean-rustel-s-arm64-v${{ env.RUSTEL_VERSION }}-${{ hashFiles('Cargo.lock') }}
+          key: lean-rustel-s-hydra-arm64-v${{ env.RUSTEL_VERSION }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: |
+            lean-rustel-s-hydra-arm64-v${{ env.RUSTEL_VERSION }}-
             lean-rustel-s-arm64-v${{ env.RUSTEL_VERSION }}-
             lean-rustel-arm64-v${{ env.RUSTEL_VERSION }}-
 
@@ -55,7 +56,7 @@ jobs:
         run: |
           cargo build --locked --release -p rustel \
             --no-default-features \
-            --features studio,extensions,themes,opus \
+            --features studio,extensions,themes,opus,hydra \
             --config 'profile.release.opt-level="s"' \
             --config 'profile.release.package.rustel-engine.opt-level=3' \
             --config 'profile.release.package.rustel-audio.opt-level=3' \
@@ -98,11 +99,13 @@ jobs:
         run: |
           TAG="lean-rustel-v${RUSTEL_VERSION}-s"
           ARCHIVE="rustel_lean_v${RUSTEL_VERSION}_linux_arm64.tar.gz"
+          NOTES="rustel v${RUSTEL_VERSION} for linux/arm64 with studio, extensions, themes, opus and hydra. DSP crates at opt-level 3."
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" --clobber --repo "$GITHUB_REPOSITORY" "$ARCHIVE" SHA256SUMS
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes "$NOTES"
           else
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
               --title "rustel ${RUSTEL_VERSION} lean arm64" \
-              --notes "rustel v${RUSTEL_VERSION} for linux/arm64 with studio, extensions, themes and opus. DSP crates at opt-level 3." \
+              --notes "$NOTES" \
               "$ARCHIVE" SHA256SUMS
           fi
