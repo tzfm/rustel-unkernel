@@ -1,0 +1,23 @@
+#!/bin/sh
+# Lint, leak check, Node VM checks, headless Firefox.
+set -eu
+
+cd "$(dirname "$0")/.."
+
+if [ ! -x node_modules/.bin/biome ]; then
+  npm ci --ignore-scripts
+fi
+
+node_modules/.bin/biome check .
+
+if grep -rnE '/[U]sers/|/[h]ome/runner' web scripts tests .github README.md NOTICE.md package.json biome.json; then
+  echo "FAIL: local host path leak detected" >&2
+  exit 1
+fi
+
+if [ ! -f dist/distros/micro-rustel.erofs ]; then
+  node scripts/build-rootfs.mjs
+fi
+
+node scripts/test-node.mjs
+node scripts/test-browser.mjs
