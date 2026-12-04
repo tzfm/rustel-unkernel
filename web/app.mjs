@@ -196,6 +196,29 @@ if (typeof ResizeObserver === "function") {
   new ResizeObserver(scheduleFit).observe(termEl);
 }
 
+// A Mac's Ctrl+V is no paste key, so the browser sends no paste event.
+// The studio's paste chord then takes the browser clipboard, as Cmd+V does.
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+addEventListener(
+  "keydown",
+  (event) => {
+    if (!isMac || !event.ctrlKey || event.metaKey || event.altKey || event.key !== "v") return;
+    event.preventDefault();
+    event.stopPropagation();
+    navigator.clipboard
+      .readText()
+      .then((text) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.setData("text/plain", text);
+        termEl
+          .querySelector("textarea")
+          ?.dispatchEvent(new ClipboardEvent("paste", { clipboardData }));
+      })
+      .catch(() => {});
+  },
+  true,
+);
+
 const kernelUrl = new URL("/vendor/unkernel/unkernel.wasm", location.href).href;
 const distroUrl = new URL("/distros/micro-rustel.erofs", location.href).href;
 
