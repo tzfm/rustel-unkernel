@@ -7,6 +7,7 @@ This repo is AGPL-3.0-or-later. See [LICENSE](LICENSE).
 | [rustel](https://github.com/tzfm/rustel) | AGPL-3.0-or-later | `/usr/bin/rustel` in the image |
 | [unkernel](https://github.com/pithings/unkernel) SDK | MIT | the page |
 | `unkernel.wasm` (Linux and BusyBox) | GPL-2.0-only | the page, and BusyBox in the image |
+| unkernel logo (`web/unkernel.svg`) | MIT | the boot screen |
 | [@wterm/dom](https://github.com/nicolo-ribaudo/wterm), @wterm/core | Apache-2.0 | the terminal |
 | Debian libraries (glibc, libasound2, libdbus, libsystemd, libcap) | LGPL-2.1, GPL-2.0, MIT | the image |
 

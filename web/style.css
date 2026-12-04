@@ -37,14 +37,13 @@ body {
   inset: 0;
   z-index: 20;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
   background: #121419;
   color: #8b949e;
   font-size: 13px;
-  letter-spacing: 0.02em;
-  transition: opacity 140ms ease-out;
+  transition: opacity 200ms ease-out;
 }
 
 #splash.done {
@@ -52,33 +51,67 @@ body {
   pointer-events: none;
 }
 
-#splash.error {
+.boot-card {
+  width: min(360px, 100% - 48px);
+}
+
+.boot-title {
+  margin: 0 0 4px;
+  color: #e6edf3;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.boot-note {
+  margin: 0 0 18px;
+}
+
+.boot-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: #21262d;
+  overflow: hidden;
+}
+
+.boot-fill {
+  width: 0;
+  height: 100%;
+  border-radius: 3px;
+  background: #7aa2f7;
+  transition: width 160ms ease-out;
+}
+
+.boot-step {
+  margin: 10px 0 0;
+  min-height: 1.4em;
+  font-variant-numeric: tabular-nums;
+}
+
+#splash.error .boot-fill {
+  background: #f85149;
+}
+
+#splash.error .boot-step {
   color: #f85149;
 }
 
-.splash-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #7aa2f7;
-  animation: pulse 1.1s ease-in-out infinite;
+.boot-credit {
+  position: absolute;
+  bottom: 22px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #6e7681;
+  font-size: 12px;
+  text-decoration: none;
 }
 
-#splash.error .splash-dot {
-  background: #f85149;
-  animation: none;
+.boot-credit:hover {
+  color: #c9d1d9;
 }
 
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 0.35;
-    transform: scale(0.85);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.1);
-  }
+.boot-credit img {
+  image-rendering: pixelated;
 }
 
 #audio-toast,
